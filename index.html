@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perinnekivääri 150 metriä kolmiasentokilpailu by:Janne Latto 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f1410; color: #f3f1e7;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .mil-panel {
+      background: linear-gradient(160deg, rgba(28, 36, 26, 0.94), rgba(14, 19, 14, 0.97));
+      border: 1px solid rgba(196, 169, 98, 0.45);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08);
+      backdrop-filter: blur(8px);
+    }
+    .mil-btn {
+      background: linear-gradient(180deg, #4b5a3c 0%, #2d3823 100%);
+      border: 1px solid #c4a962;
+      color: #f8f3e1;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+    .mil-btn:hover {
+      background: linear-gradient(180deg, #5d704a 0%, #3a472d 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    }
+    .mil-btn:active { transform: translateY(1px); }
+    .brass-btn {
+      background: linear-gradient(180deg, #d8bc72 0%, #9f8139 100%);
+      border: 1px solid #f4e2a8;
+      color: #161912;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    .brass-btn:hover {
+      background: linear-gradient(180deg, #e7cc83 0%, #b39243 100%);
+    }
+    .hide-cursor { cursor: none; }
+    @keyframes pulseBanner {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.02); opacity: 0.92; }
+    }
+    .pulse-banner { animation: pulseBanner 2.4s ease-in-out infinite; }
+    .cartridge {
+      width: 11px; height: 28px;
+      border-radius: 5px 5px 2px 2px;
+      background: linear-gradient(90deg, #8e6f29 0%, #e6cb7a 45%, #8a6c27 100%);
+      border: 1px solid #f7e9b5;
+      position: relative;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+      transition: all 0.25s ease;
+    }
+    .cartridge::before {
+      content: ''; position: absolute; top: -6px; left: 2px; right: 2px; height: 7px;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(90deg, #754624, #d18d54, #63381a);
+    }
+    .cartridge.spent {
+      background: #2b3029;
+      border-color: #464e43;
+      opacity: 0.35;
+      box-shadow: none;
+    }
+    .cartridge.spent::before { display: none; }
+  
+ canvas {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #btnTouchFire {
+    display: none;
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 40;
+    width: 84px;
+    height: 84px;
+    border-radius: 9999px;
+    border: 2px solid rgba(245, 208, 122, 0.85);
+    background: rgba(139, 30, 30, 0.82);
+    color: #fff;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #btnTouchFire:active {
+    transform: scale(0.94);
+    background: rgba(175, 38, 38, 0.95);
+  }
+
+  @media (pointer: coarse) {
+    #btnTouchFire.is-visible {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- Pääpelikanvas -->
+  <canvas id="gameCanvas"></canvas>
+<button id="btnTouchFire" type="button">LAUKAISE</button>
+
+  <!-- Yläpalkin HUD (näkyy pelin aikana) -->
+  <div id="hudTop" class="hidden fixed top-0 left-0 right-0 z-20 pointer-events-none px-4 pt-3 flex flex-wrap items-start justify-between gap-2">
+    <div class="mil-panel rounded-xl px-4 py-2 flex items-center gap-4">
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-[#c4a962] font-bold">Vaihe / Asento</div>
+        <div id="hudStage" class="text-sm sm:text-base font-bold text-white">Kohdistus (Makuu)</div>
+      </div>
+      <div class="h-8 w-px bg-[#c4a962]/30"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-[#c4a962] font-bold">Oma taulu</div>
+        <div id="hudTarget" class="text-sm sm:text-base font-black text-[#e6cb7a] font-mono-tech">#1</div>
+      </div>
+    </div>
+
+    <div id="hudCommandBanner" class="hidden mil-panel rounded-xl px-5 py-2 border-[#e6cb7a] bg-[#1a2217]/95 text-center max-w-xl pulse-banner">
+      <div id="hudCommandText" class="text-xs sm:text-sm md:text-base font-extrabold text-[#f4e2a8] tracking-wide"></div>
+    </div>
+
+    <div class="mil-panel rounded-xl px-4 py-2 flex items-center gap-4">
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-[#c4a962] font-bold">Aika</div>
+        <div id="hudTimer" class="text-sm sm:text-base font-bold font-mono-tech text-white">05:00</div>
+      </div>
+      <div class="h-8 w-px bg-[#c4a962]/30"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-[#c4a962] font-bold">Tähtäin (Naksut)</div>
+        <div id="hudSightAdj" class="text-xs sm:text-sm font-bold font-mono-tech text-[#d8bc72]">K:0 S:0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alapalkin patruunalaskuri ja tekijätieto -->
+  <div class="fixed bottom-0 left-0 right-0 z-20 pointer-events-none flex flex-col items-center">
+    <div id="hudAmmoBar" class="hidden mb-2 mil-panel rounded-xl px-4 py-2 flex items-center gap-4 pointer-events-auto">
+      <div class="text-xs uppercase tracking-wider text-[#c4a962] font-bold">Patruunat</div>
+      <div id="cartridgeList" class="flex items-center gap-1.5 pt-1"></div>
+      <div id="ammoCountText" class="font-mono-tech text-sm font-bold text-white pl-1">5/5</div>
+      <div id="lastShotBadge" class="hidden ml-2 px-2.5 py-0.5 rounded-lg bg-[#c4a962]/20 border border-[#c4a962]/50 text-xs font-mono-tech text-[#f4e2a8]">Laukaus lähtenyt</div>
+    </div>
+    <div class="w-full bg-black/75 border-t border-[#c4a962]/30 py-1 px-4 text-center text-[11px] sm:text-xs tracking-wider text-[#d8cfb4] font-semibold">
+      Perinnekivääri 150 metriä kolmiasentokilpailu by:Janne Latto 2026
+    </div>
+  </div>
+
+  <!-- ALOITUSNÄKYMÄ -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+    <div class="mil-panel rounded-2xl max-w-xl w-full p-6 sm:p-8 text-center">
+      <div class="inline-block px-3 py-1 rounded-full bg-[#c4a962]/20 border border-[#c4a962]/50 text-[#e6cb7a] text-xs font-bold uppercase tracking-widest mb-3">
+        Sotilaskivääri M28-30
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-white leading-tight mb-2">
+        Perinnekivääri 150 metriä<br/><span class="text-[#e6cb7a]">Kolmiasentokilpailu</span>
+      </h1>
+      <p class="text-sm text-[#d1cbb8] mb-5">
+        Ampumataulu 03 kolmiasentokilpailu 150m by: Janne Latto 2026.
+        Säädä tähtäimet kohdistussarjan jälkeen niin että iskemäkeskeispiste on taulun keskiössä.
+      </p>
+
+      <div class="mb-6 rounded-xl bg-black/40 border border-[#c4a962]/35 p-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <span class="text-xs uppercase tracking-widest text-[#c4a962] font-bold">Arvottu taulunumerosi:</span>
+        <span id="startTargetNum" class="text-3xl font-black font-mono-tech text-[#e6cb7a]">#5</span>
+      </div>
+<div class="mb-4 flex items-center justify-center gap-2">
+        <span class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mr-2">Vaikeustaso:</span>
+        <button id="btnDiffNormal" type="button" class="brass-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer">
+          Normal
+        </button>
+        <button id="btnDiffExpert" type="button" class="mil-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer">
+          Expert (Kova huojunta)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <button id="btnStartComp" class="brass-btn rounded-xl py-3.5 px-4 text-sm sm:text-base cursor-pointer">
+          Kolmiasentokilpailu<br/><span class="text-xs font-semibold opacity-80">3×10 laukausta • Aikaraja</span>
+        </button>
+        <button id="btnStartFree" class="mil-btn rounded-xl py-3.5 px-4 text-sm sm:text-base font-bold cursor-pointer">
+          Vapaa harjoitus<br/><span class="text-xs font-normal text-[#d8cfb4]">Ei aikarajaa</span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-center gap-4 text-xs text-[#b8b29e]">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="toggleVoice" type="checkbox" checked class="accent-[#c4a962]" />
+          Puhekomennot (fi-FI, miesääni)
+        </label>
+        <span>•</span>
+        <span>Äänet: Web Audio API</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESITTELYVAIHE (Ennen ampumakomentoa) -->
+  <div id="introOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 pointer-events-none">
+    <div class="mil-panel rounded-2xl max-w-lg w-full p-6 text-center pointer-events-auto">
+      <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mb-1">Valmistautuminen</div>
+      <h2 id="introTitle" class="text-xl sm:text-2xl font-black text-white mb-2">
+        Seisot kiväärisi takana ampumapaikalla 5
+      </h2>
+      <p id="introSub" class="text-sm text-[#d1cbb8] mb-5">
+        Ota M28-30 sotilaskivääri ampumamatolta. Kun olet valmis, paina <strong>Enter</strong> tai klikkaa alla olevaa painiketta aloittaaksesi kohdistussarjan.
+      </p>
+      <button id="btnIntroContinue" class="brass-btn rounded-xl py-3 px-6 text-sm sm:text-base cursor-pointer">
+        Siirry ampumaan (Enter)
+      </button>
+    </div>
+  </div>
+
+  <!-- TULOS- JA TÄHTÄINTENSÄÄTÖNÄKYMÄ -->
+  <div id="resultsOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
+    <div class="mil-panel rounded-2xl max-w-4xl w-full p-5 sm:p-6 my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#c4a962]/30 pb-3 mb-4">
+        <div>
+          <div id="resSubtitle" class="text-xs uppercase tracking-widest text-[#c4a962] font-bold">Sarjan tulokset</div>
+          <h2 id="resTitle" class="text-xl sm:text-2xl font-black text-white">Kohdistussarja (5 laukausta)</h2>
+        </div>
+        <div id="resScoreBadge" class="px-4 py-1.5 rounded-xl bg-[#c4a962]/20 border border-[#c4a962]/60 font-mono-tech text-lg sm:text-xl font-black text-[#f4e2a8]">
+          Yhteensä: 0 / 50
+        </div>
+      </div>
+
+      <!-- Yksittäisen sarjan taulu + säätöpaneeli -->
+      <div id="singleResultArea" class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+        <div class="flex justify-center">
+          <canvas id="resultTargetCanvas" width="380" height="380" class="w-full max-w-[340px] aspect-square rounded-xl border-2 border-[#c4a962]/50 shadow-2xl bg-white"></canvas>
+        </div>
+        <div class="flex flex-col gap-4">
+          <div class="rounded-xl bg-black/40 border border-[#c4a962]/30 p-4">
+            <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mb-2">Osumat</div>
+            <div id="shotListText" class="font-mono-tech text-sm text-[#e8e3d0] leading-relaxed"></div>
+          </div>
+
+          <!-- Tähtäinten säätö (näkyy vain kohdistussarjan jälkeen) -->
+          <div id="sightAdjustBox" class="hidden rounded-xl bg-[#1c2618] border border-[#c4a962]/50 p-4">
+            <div class="text-xs uppercase tracking-widest text-[#e6cb7a] font-bold mb-1">Tähtäinten säätö (+/- 1 naksu)</div>
+            <p class="text-xs text-[#cfc8b0] mb-3">
+              Säädä iskemäkeskiö taulun keskelle! Esim. jos osumat ovat alhaalla, klikkaa <strong>↑ Ylös</strong>.
+            </p>
+            <div class="grid grid-cols-3 gap-2 max-w-[230px] mx-auto mb-3">
+              <div></div>
+              <button data-adj="up" class="mil-btn rounded-lg py-2 text-xs font-bold cursor-pointer">↑ Ylös</button>
+              <div></div>
+              <button data-adj="left" class="mil-btn rounded-lg py-2 text-xs font-bold cursor-pointer">← Vas.</button>
+              <button data-adj="reset" class="rounded-lg py-2 text-[11px] bg-black/50 border border-[#c4a962]/30 text-[#d8bc72] cursor-pointer">Nollaa</button>
+              <button data-adj="right" class="mil-btn rounded-lg py-2 text-xs font-bold cursor-pointer">Oik. →</button>
+              <div></div>
+              <button data-adj="down" class="mil-btn rounded-lg py-2 text-xs font-bold cursor-pointer">↓ Alas</button>
+              <div></div>
+            </div>
+            <div id="adjReadout" class="text-center font-mono-tech text-xs text-[#f4e2a8]">Korkeus: 0 | Sivu: 0</div>
+          </div>
+
+          <button id="btnResultContinue" class="brass-btn rounded-xl py-3 px-6 text-sm sm:text-base cursor-pointer w-full">
+            Jatka kilpailuun (Enter)
+          </button>
+        </div>
+      </div>
+
+      <!-- Lopputulokset: 3 taulua vierekkäin -->
+      <div id="finalResultArea" class="hidden flex-col gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="flex flex-col items-center bg-black/35 rounded-xl p-3 border border-[#c4a962]/30">
+            <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mb-1">Makuu (10 ls)</div>
+            <canvas id="finalProneCanvas" width="260" height="260" class="w-full max-w-[230px] aspect-square rounded-lg border border-[#c4a962]/40 bg-white"></canvas>
+            <div id="finalProneScore" class="font-mono-tech font-bold text-[#f4e2a8] mt-2">0 / 100</div>
+          </div>
+          <div class="flex flex-col items-center bg-black/35 rounded-xl p-3 border border-[#c4a962]/30">
+            <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mb-1">Polvi (10 ls)</div>
+            <canvas id="finalKneelCanvas" width="260" height="260" class="w-full max-w-[230px] aspect-square rounded-lg border border-[#c4a962]/40 bg-white"></canvas>
+            <div id="finalKneelScore" class="font-mono-tech font-bold text-[#f4e2a8] mt-2">0 / 100</div>
+          </div>
+          <div class="flex flex-col items-center bg-black/35 rounded-xl p-3 border border-[#c4a962]/30">
+            <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold mb-1">Pysty (10 ls)</div>
+            <canvas id="finalStandCanvas" width="260" height="260" class="w-full max-w-[230px] aspect-square rounded-lg border border-[#c4a962]/40 bg-white"></canvas>
+            <div id="finalStandScore" class="font-mono-tech font-bold text-[#f4e2a8] mt-2">0 / 100</div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#1c2618] border border-[#c4a962]/50 rounded-xl p-4">
+          <div class="text-center sm:text-left">
+            <div class="text-xs uppercase tracking-widest text-[#c4a962] font-bold">Kolmiasentokilpailun yhteistulos (30 laukausta)</div>
+            <div id="finalTotalScore" class="text-2xl sm:text-3xl font-black font-mono-tech text-[#f4e2a8]">0 / 300</div>
+          </div>
+          <button id="btnPlayAgain" class="brass-btn rounded-xl py-3 px-6 text-sm sm:text-base cursor-pointer">
+            Aloita uusi kilpailu (Enter)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- PELIN TILA JA VAKIOT ---
+  const STATES = {
+    START: 'START',
+    INTRO: 'INTRO',
+    SIGHTING: 'SIGHTING',
+    SIGHTING_RES: 'SIGHTING_RES',
+    PRONE: 'PRONE',
+    PRONE_RES: 'PRONE_RES',
+    KNEEL: 'KNEEL',
+    KNEEL_RES: 'KNEEL_RES',
+    STAND: 'STAND',
+    FINAL_RES: 'FINAL_RES'
+  };
+
+  let gameState = STATES.START;
+  let gameMode = 'comp'; // 'comp' | 'free'
+  let difficulty = 'normal'; // 'normal' | 'expert'
+  let myTargetNum = Math.floor(Math.random() * 10) + 1;
+
+  // Tähtäimien satunnainen alkuhajonta/virhe (taulun koordinaateissa, jossa säde 1.0 = reuna)
+  let baseSightOffset = { x: 0, y: 0 };
+  // Käyttäjän tekemät naksusäädöt
+  let adjClicks = { x: 0, y: 0 };
+  const CLICK_STEP = 0.065; // Yksi naksu = 6.5% taulun säteestä
+
+  // Sarjojen tulokset
+  let shots = {
+    sighting: [],
+    prone: [],
+    kneel: [],
+    stand: []
+  };
+
+  let ammoLeft = 0;
+  let ammoMax = 0;
+  let timerSec = 0;
+  let lastTimestamp = 0;
+  let swayTime = 0;
+
+  // Hiiren ja tähtäimen sijainti (normalisoitu -1..1 suhteessa ruudun keskustaan)
+  let aimMouse = { x: 0, y: 0 };
+  let currentSightPos = { x: 0, y: 0 }; // Hiiri + huojunta + rekyyli
+  let recoilKick = { x: 0, y: 0 };
+  let muzzleFlash = 0;
+  let reloadCooldown = 0;
+  let commandBannerTimer = 0;
+
+  // --- KUVIEN LATAUS & FALLBACKIT ---
+  const assets = {
+    range: { img: new Image(), loaded: false },
+    target: { img: new Image(), loaded: false },
+    rearSight: { img: new Image(), loaded: false },
+    rifle: { img: new Image(), loaded: false },
+   bullet: { img: new Image(), loaded: false }
+  };
+
+  function loadImageAsset(key, src) {
+    const item = assets[key];
+    item.img.onload = () => { item.loaded = true; };
+    item.img.onerror = () => { item.loaded = false; };
+    item.img.src = src;
+  }
+
+  // Ladataan suoraan samasta kansiosta ilman CORS-rajoituksia
+  loadImageAsset('range', 'ampumarata1502.jpg');
+  loadImageAsset('target', 'maalitaulu03.png');
+  loadImageAsset('rearSight', 'takatahtain.PNG');
+  loadImageAsset('rifle', 'kiv2830.jpg');
+  loadImageAsset('bullet', 'patruuna.png');
+
+  // --- WEB AUDIO API: MOSIN-NAGANT LAUKAUSÄÄNI ---
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playMosinShot() {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    // 1. Terävä yliääninapsahdus
+    const crackDur = 0.08;
+    const crackBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * crackDur, audioCtx.sampleRate);
+    const cd = crackBuf.getChannelData(0);
+    for (let i = 0; i < cd.length; i++) {
+      cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.015));
+    }
+    const crackSrc = audioCtx.createBufferSource();
+    crackSrc.buffer = crackBuf;
+    const crackFilter = audioCtx.createBiquadFilter();
+    crackFilter.type = 'bandpass';
+    crackFilter.frequency.setValueAtTime(2400, now);
+    crackFilter.Q.value = 1.2;
+    const crackGain = audioCtx.createGain();
+    crackGain.gain.setValueAtTime(1.1, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.01, now + crackDur);
+    crackSrc.connect(crackFilter).connect(crackGain).connect(audioCtx.destination);
+    crackSrc.start(now);
+
+    // 2. Matala ruutijysähdys
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.19);
+    const boomGain = audioCtx.createGain();
+    boomGain.gain.setValueAtTime(0.95, now);
+    boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(boomGain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.26);
+
+    // 3. Ulkoradan kaiku
+    const tailDur = 1.1;
+    const tailBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * tailDur, audioCtx.sampleRate);
+    const td = tailBuf.getChannelData(0);
+    for (let i = 0; i < td.length; i++) {
+      td[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.26));
+    }
+    const tailSrc = audioCtx.createBufferSource();
+    tailSrc.buffer = tailBuf;
+    const tailFilter = audioCtx.createBiquadFilter();
+    tailFilter.type = 'lowpass';
+    tailFilter.frequency.setValueAtTime(950, now);
+    tailFilter.frequency.exponentialRampToValueAtTime(180, now + tailDur);
+    const tailGain = audioCtx.createGain();
+    tailGain.gain.setValueAtTime(0.55, now + 0.04);
+    tailGain.gain.exponentialRampToValueAtTime(0.001, now + tailDur);
+    tailSrc.connect(tailFilter).connect(tailGain).connect(audioCtx.destination);
+    tailSrc.start(now + 0.02);
+  }
+function playBoltAction() {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    function metallicClick(delay, freq, duration, vol) {
+      const t = now + delay;
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * duration, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * (duration * 0.25)));
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(freq, t);
+      filter.Q.value = 3.5;
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+      src.connect(filter).connect(gain).connect(audioCtx.destination);
+      src.start(t);
+    }
+
+    // 1. Lukon kammen nosto (n. 0.55 s laukauksen jälkeen)
+    metallicClick(0.55, 1900, 0.06, 0.45);
+    // 2. Lukon veto taakse (hylsyn poisto)
+    metallicClick(0.75, 1350, 0.09, 0.40);
+    // 3. Lukon työntö eteen (uusi patruuna pesään)
+    metallicClick(1.25, 1500, 0.08, 0.42);
+    // 4. Lukon kammen lukitus alas
+    metallicClick(1.45, 2200, 0.05, 0.50);
+   }
+
+  // --- PUHESYNTEESI (fi-FI, MIESÄÄNI) ---
+  let cachedVoices = [];
+  function loadVoices() {
+    if ('speechSynthesis' in window) {
+      cachedVoices = window.speechSynthesis.getVoices();
+    }
+  }
+  loadVoices();
+  if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function speakCommand(text) {
+    showBanner(text, 4500);
+    const chk = document.getElementById('toggleVoice');
+    if (!chk || !chk.checked || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'fi-FI';
+
+      const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+      const fiVoices = voices.filter(v => v.lang && v.lang.toLowerCase().includes('fi'));
+      const maleVoice = fiVoices.find(v =>
+        /harri|male|mies|mikko|pekka|antti|jukka/i.test(v.name)
+      ) || voices.find(v => /harri|male|mies/i.test(v.name));
+
+      if (maleVoice) {
+        u.voice = maleVoice;
+      } else if (fiVoices.length > 0) {
+        u.voice = fiVoices[0];
+      }
+
+      u.rate = 0.94;
+      u.pitch = 0.74;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function showBanner(text, ms = 4000) {
+    const el = document.getElementById('hudCommandBanner');
+    document.getElementById('hudCommandText').textContent = text;
+    el.classList.remove('hidden');
+    commandBannerTimer = ms / 1000;
+  }
+
+  // --- DOM-ELEMENTIT ---
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const hudTop = document.getElementById('hudTop');
+  const hudAmmoBar = document.getElementById('hudAmmoBar');
+  const startOverlay = document.getElementById('startOverlay');
+  const introOverlay = document.getElementById('introOverlay');
+  const resultsOverlay = document.getElementById('resultsOverlay');
+
+  document.getElementById('startTargetNum').textContent = '#' + myTargetNum;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // --- TAPAHTUMANKÄSITTELIJÄT ---
+  window.addEventListener('mousemove', (e) => {
+    aimMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    aimMouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (isShootingState()) fireShot();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      if (gameState === STATES.INTRO) startSighting();
+      else if (gameState === STATES.SIGHTING_RES) startProne();
+      else if (gameState === STATES.PRONE_RES) startKneel();
+      else if (gameState === STATES.KNEEL_RES) startStand();
+      else if (gameState === STATES.FINAL_RES) resetToStart();
+    }
+  });
+
+  document.getElementById('btnStartComp').addEventListener('click', () => startNewGame('comp'));
+  document.getElementById('btnStartFree').addEventListener('click', () => startNewGame('free'));
+const btnDiffNormal = document.getElementById('btnDiffNormal');
+  const btnDiffExpert = document.getElementById('btnDiffExpert');
+
+  btnDiffNormal.addEventListener('click', () => {
+    difficulty = 'normal';
+    btnDiffNormal.className = 'brass-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer';
+    btnDiffExpert.className = 'mil-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer';
+  });
+
+  btnDiffExpert.addEventListener('click', () => {
+    difficulty = 'expert';
+    btnDiffExpert.className = 'brass-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer';
+    btnDiffNormal.className = 'mil-btn rounded-lg py-1.5 px-4 text-xs font-bold cursor-pointer';
+  });
+  document.getElementById('btnIntroContinue').addEventListener('click', startSighting);
+  document.getElementById('btnResultContinue').addEventListener('click', () => {
+    if (gameState === STATES.SIGHTING_RES) startProne();
+    else if (gameState === STATES.PRONE_RES) startKneel();
+    else if (gameState === STATES.KNEEL_RES) startStand();
+  });
+  document.getElementById('btnPlayAgain').addEventListener('click', resetToStart);
+
+  // Tähtäinten säätönapit
+  document.querySelectorAll('[data-adj]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const a = btn.getAttribute('data-adj');
+      if (a === 'up') adjClicks.y -= 1;
+      else if (a === 'down') adjClicks.y += 1;
+      else if (a === 'left') adjClicks.x -= 1;
+      else if (a === 'right') adjClicks.x += 1;
+      else if (a === 'reset') { adjClicks.x = 0; adjClicks.y = 0; }
+      updateAdjReadout();
+    });
+  });
+
+  function updateAdjReadout() {
+    const k = -adjClicks.y;
+    const s = adjClicks.x;
+    const kStr = (k > 0 ? '+' : '') + k;
+    const sStr = (s > 0 ? '+' : '') + s;
+    document.getElementById('adjReadout').textContent = `Korkeus: ${kStr} | Sivu: ${sStr}`;
+    document.getElementById('hudSightAdj').textContent = `K:${kStr} S:${sStr}`;
+  }
+
+  function isShootingState() {
+    return gameState === STATES.SIGHTING || gameState === STATES.PRONE ||
+           gameState === STATES.KNEEL || gameState === STATES.STAND;
+  }
+
+  // --- PELIN VAIHEIDEN HALLINTA ---
+  function resetToStart() {
+    myTargetNum = Math.floor(Math.random() * 10) + 1;
+    document.getElementById('startTargetNum').textContent = '#' + myTargetNum;
+    gameState = STATES.START;
+    hudTop.classList.add('hidden');
+    hudAmmoBar.classList.add('hidden');
+    introOverlay.classList.add('hidden');
+    resultsOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+    canvas.classList.remove('hide-cursor');
+  }
+
+  function startNewGame(mode) {
+    ensureAudio();
+    gameMode = mode;
+    shots = { sighting: [], prone: [], kneel: [], stand: [] };
+    adjClicks = { x: 0, y: 0 };
+    baseSightOffset = {
+      x: (Math.random() * 0.42 - 0.21),
+      y: (Math.random() * 0.42 - 0.21)
+    };
+    updateAdjReadout();
+
+    startOverlay.classList.add('hidden');
+    hudTop.classList.remove('hidden');
+    document.getElementById('hudTarget').textContent = '#' + myTargetNum;
+    document.getElementById('hudStage').textContent = 'Valmistautuminen';
+    document.getElementById('hudTimer').textContent = gameMode === 'comp' ? '05:00' : '∞';
+
+    gameState = STATES.INTRO;
+    document.getElementById('introTitle').textContent =
+      `Seisot kiväärisi takana ampumapaikalla ${myTargetNum}`;
+    introOverlay.classList.remove('hidden');
+    canvas.classList.remove('hide-cursor');
+  }
+
+  function beginStage(state, stageLabel, count, timeLimitSec, commandText) {
+    gameState = state;
+    ammoMax = count;
+    ammoLeft = count;
+    timerSec = gameMode === 'comp' ? timeLimitSec : 0;
+    document.getElementById('hudStage').textContent = stageLabel;
+    document.getElementById('lastShotBadge').classList.add('hidden');
+    introOverlay.classList.add('hidden');
+    resultsOverlay.classList.add('hidden');
+    hudAmmoBar.classList.remove('hidden');
+    canvas.classList.add('hide-cursor');
+    renderCartridges();
+    speakCommand(commandText);
+  }
+
+  function startSighting() {
+    beginStage(STATES.SIGHTING, 'Kohdistus (Makuu)', 5, 300,
+      'Viisi kohdistuslaukausta omaan tauluun, saa ampua!');
+  }
+  function startProne() {
+    beginStage(STATES.PRONE, 'Kilpa: Makuu', 10, 600,
+      'Kymmenen kilpalaukausta makuulta, saa ampua!');
+  }
+  function startKneel() {
+    beginStage(STATES.KNEEL, 'Kilpa: Polvi', 10, 600,
+      'Kymmenen kilpalaukausta polvelta, saa ampua!');
+  }
+  function startStand() {
+    beginStage(STATES.STAND, 'Kilpa: Pysty', 10, 600,
+      'Kymmenen kilpalaukausta pystystä, saa ampua!');
+  }
+ function renderCartridges() {
+    const list = document.getElementById('cartridgeList');
+    list.innerHTML = '';
+    for (let i = 0; i < ammoMax; i++) {
+      const img = document.createElement('img');
+      img.src = 'patruuna.png';
+      img.alt = '';
+      img.className = 'h-12 w-auto object-contain mix-blend-screen transition-opacity' + (i >= ammoLeft ? ' opacity-20' : '');
+      list.appendChild(img);
+    }
+    document.getElementById('ammoCountText').textContent = `${ammoLeft}/${ammoMax}`;
+  }
+
+  // --- TÄHTÄINGEOMETRIA ---
+  function getAimGeometry(w, h) {
+    const cx = w / 2;
+    const cy = h / 2;
+    const minDim = Math.min(w, h);
+
+    // Maalitaulun säde: 0.028 * minDim (halkaisija = 2 * targetR)
+    const origTargetR = minDim * 0.042;
+    const prevTargetR = origTargetR / 3;
+    const targetR = prevTargetR * 2;
+    const targetDiameter = targetR * 2;
+
+    // Korkeussijainti
+    const baseTy = cy - origTargetR * 0.05;
+    const prevTy = baseTy - (3 * (prevTargetR * 2));
+    const targetTy = prevTy - (4 * targetDiameter) + (2 * targetDiameter);
+
+    // Taulu #5 on radan keskellä (cx)
+    const targetBaseX = cx - (targetR * 2);
+
+    // Etujyvän ja osumapisteen sijainti takatähtäimen hahlon keskellä (6x jyvän leveys vasemmalle keskilinjasta)
+    const postW = minDim * 0.022;
+    const aimPointX = cx - postW * 6;
+    const aimPointY = cy;
+
+    return { cx, cy, minDim, targetR, targetBaseX, targetTy, postW, aimPointX, aimPointY };
+  }
+
+  // --- LAUKAISU JA OSUMALASKENTA ---
+  function fireShot() {
+    if (ammoLeft <= 0 || reloadCooldown > 0) return;
+    ensureAudio();
+    ammoLeft--;
+  reloadCooldown = 2.0;
+  renderCartridges();
+  playMosinShot();
+  if (ammoLeft > 0) {
+      playBoltAction();
+    }
+
+    recoilKick.y = -0.14;
+    recoilKick.x = (Math.random() - 0.5) * 0.04;
+    muzzleFlash = 1.0;
+
+    const w = canvas.width, h = canvas.height;
+    const geo = getAimGeometry(w, h);
+
+    const camOffsetX = -currentSightPos.x * geo.minDim * 0.42;
+    const camOffsetY = -currentSightPos.y * geo.minDim * 0.42;
+
+    const spacing = geo.targetR * 4.2;
+    const targetScreenX = geo.targetBaseX + (myTargetNum - 5) * spacing + camOffsetX;
+    const targetScreenY = geo.targetTy + camOffsetY;
+
+    const relX = (geo.aimPointX - targetScreenX) / geo.targetR;
+    const relY = (geo.aimPointY - targetScreenY) / geo.targetR;
+
+    const spread = difficulty === 'expert' ? 0.105 : 0.075;
+    const hitX = relX + baseSightOffset.x + adjClicks.x * CLICK_STEP + (Math.random() * 2 - 1) * spread;
+    const hitY = relY + baseSightOffset.y + adjClicks.y * CLICK_STEP + (Math.random() * 2 - 1) * spread;
+
+    const dist = Math.hypot(hitX, hitY);
+    const score = calculateScore(dist);
+    const shotObj = { x: hitX, y: hitY, score };
+
+    if (gameState === STATES.SIGHTING) shots.sighting.push(shotObj);
+    else if (gameState === STATES.PRONE) shots.prone.push(shotObj);
+    else if (gameState === STATES.KNEEL) shots.kneel.push(shotObj);
+    else if (gameState === STATES.STAND) shots.stand.push(shotObj);
+
+    const badge = document.getElementById('lastShotBadge');
+    badge.textContent = `Laukaus ${ammoMax - ammoLeft}/${ammoMax}`;
+    badge.classList.remove('hidden');
+
+    if (ammoLeft === 0) {
+      setTimeout(() => finishCurrentStage(), 750);
+    }
+  }
+
+  function calculateScore(dist) {
+    if (dist <= 0.16) return 10;
+    if (dist <= 0.32) return 9;
+    if (dist <= 0.48) return 8;
+    if (dist <= 0.64) return 7;
+    if (dist <= 0.82) return 6;
+    if (dist <= 1.00) return 5;
+    return 0;
+  }
+
+  function finishCurrentStage() {
+    canvas.classList.remove('hide-cursor');
+    hudAmmoBar.classList.add('hidden');
+    if (gameState === STATES.SIGHTING) {
+      gameState = STATES.SIGHTING_RES;
+      showSingleResults('Kohdistussarja (5 laukausta)', shots.sighting, 50, true, 'Siirry makuusarjaan (Enter)');
+    } else if (gameState === STATES.PRONE) {
+      gameState = STATES.PRONE_RES;
+      showSingleResults('Kilpasarja: Makuu (10 laukausta)', shots.prone, 100, false, 'Siirry polvisarjaan (Enter)');
+    } else if (gameState === STATES.KNEEL) {
+      gameState = STATES.KNEEL_RES;
+      showSingleResults('Kilpasarja: Polvi (10 laukausta)', shots.kneel, 100, false, 'Siirry pystysarjaan (Enter)');
+    } else if (gameState === STATES.STAND) {
+      gameState = STATES.FINAL_RES;
+      speakCommand('Tuli seis, patruunat pois, ampujat ylös ja tauluille!');
+      showFinalResults();
+    }
+  }
+
+  function sumScore(arr) { return arr.reduce((a, b) => a + b.score, 0); }
+
+  function showSingleResults(title, shotArr, maxScore, showAdj, btnText) {
+    document.getElementById('singleResultArea').classList.remove('hidden');
+    document.getElementById('finalResultArea').classList.add('hidden');
+    document.getElementById('resSubtitle').textContent = `Oma taulu #${myTargetNum} • Sarjan tulokset`;
+    document.getElementById('resTitle').textContent = title;
+    const total = sumScore(shotArr);
+    document.getElementById('resScoreBadge').textContent = `Yhteensä: ${total} / ${maxScore}`;
+    document.getElementById('shotListText').textContent = shotArr.map((s, i) => `#${i + 1}: ${s.score}`).join('   |   ') || 'Ei osumia';
+    document.getElementById('sightAdjustBox').classList.toggle('hidden', !showAdj);
+    document.getElementById('btnResultContinue').textContent = btnText;
+    resultsOverlay.classList.remove('hidden');
+
+    drawDetailedTarget(document.getElementById('resultTargetCanvas'), shotArr);
+  }
+
+  function showFinalResults() {
+    document.getElementById('singleResultArea').classList.add('hidden');
+    document.getElementById('finalResultArea').classList.remove('hidden');
+    document.getElementById('finalResultArea').classList.add('flex');
+    document.getElementById('resSubtitle').textContent = `Oma taulu #${myTargetNum} • Lopputulokset`;
+    document.getElementById('resTitle').textContent = 'Tuli seis! Kolmiasentokilpailun tulokset';
+
+    const pS = sumScore(shots.prone);
+    const kS = sumScore(shots.kneel);
+    const sS = sumScore(shots.stand);
+    const total = pS + kS + sS;
+
+    document.getElementById('resScoreBadge').textContent = `Yhteistulos: ${total} / 300`;
+    document.getElementById('finalProneScore').textContent = `Makuu: ${pS} / 100`;
+    document.getElementById('finalKneelScore').textContent = `Polvi: ${kS} / 100`;
+    document.getElementById('finalStandScore').textContent = `Pysty: ${sS} / 100`;
+    document.getElementById('finalTotalScore').textContent = `${total} / 300`;
+
+    resultsOverlay.classList.remove('hidden');
+    drawDetailedTarget(document.getElementById('finalProneCanvas'), shots.prone);
+    drawDetailedTarget(document.getElementById('finalKneelCanvas'), shots.kneel);
+    drawDetailedTarget(document.getElementById('finalStandCanvas'), shots.stand);
+  }
+
+ // --- YKSI PUINEN KESKITOLPPA MAALITAULUN ALLE ---
+  function drawTargetLegs(c, cx, cy, r) {
+    const targetW = r * 2;
+    const targetH = r * 2;
+    const legW = targetW * 0.2;       // 1/5 taulun leveydestä
+    const legH = targetH;             // noin taulun korkuinen näkyvä osa
+    const overlap = targetH * 0.08;   // pieni limitys taulupahvin taakse
+    const topY = cy + r - overlap;
+    const x = cx - legW / 2;          // keskitetty taulun keskelle
+
+    const woodGrad = c.createLinearGradient(x, 0, x + legW, 0);
+    woodGrad.addColorStop(0, '#d4b46a');
+    woodGrad.addColorStop(0.35, '#f5e29c');
+    woodGrad.addColorStop(0.75, '#e8ce82');
+    woodGrad.addColorStop(1, '#c2a055');
+
+    c.fillStyle = woodGrad;
+    c.fillRect(x, topY, legW, legH + overlap);
+
+    c.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    c.fillRect(x, cy + r, legW, Math.max(2, targetH * 0.06));
+  }
+
+  // --- MAALITAULU 03 PIIRTO ---
+  function drawTarget03Graphic(c, cx, cy, r, withLegs = false) {
+    c.save();
+    if (withLegs) {
+      drawTargetLegs(c, cx, cy, r);
+    }
+    if (assets.target.loaded) {
+      c.drawImage(assets.target.img, cx - r, cy - r, r * 2, r * 2);
+      c.restore();
+      return;
+    }
+    c.fillStyle = '#f5f2e8';
+    c.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    c.beginPath(); c.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+    c.fillStyle = '#1c1d1b'; c.fill();
+
+    c.beginPath(); c.arc(cx, cy, r * 0.34, 0, Math.PI * 2);
+    c.fillStyle = '#f7f5ee'; c.fill();
+
+    const rings = [0.85, 0.68, 0.51, 0.34, 0.17, 0.08];
+    rings.forEach((f, idx) => {
+      c.beginPath(); c.arc(cx, cy, r * f, 0, Math.PI * 2);
+      c.lineWidth = Math.max(1, r * 0.012);
+      c.strokeStyle = idx < 3 ? 'rgba(240,240,230,0.65)' : 'rgba(20,20,20,0.75)';
+      c.stroke();
+    });
+
+    if (r > 35) {
+      c.fillStyle = '#f0ede2';
+      c.font = `bold ${Math.round(r * 0.095)}px Inter, sans-serif`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('6', cx, cy - r * 0.76);
+      c.fillText('7', cx, cy - r * 0.59);
+      c.fillText('8', cx, cy - r * 0.42);
+      c.fillStyle = '#1a1a1a';
+      c.fillText('9', cx, cy - r * 0.25);
+      c.fillText('10', cx, cy);
+    }
+    c.restore();
+  }
+
+  function drawDetailedTarget(tCanvas, shotArr) {
+    const tc = tCanvas.getContext('2d');
+    const w = tCanvas.width, h = tCanvas.height;
+    const cx = w / 2, cy = h / 2, r = w * 0.47;
+    tc.clearRect(0, 0, w, h);
+    drawTarget03Graphic(tc, cx, cy, r, false);
+
+    shotArr.forEach((s, idx) => {
+      const px = cx + s.x * r * 0.85;
+      const py = cy + s.y * r * 0.85;
+      tc.beginPath();
+      tc.arc(px, py, Math.max(5, r * 0.048), 0, Math.PI * 2);
+      tc.fillStyle = '#111111';
+      tc.fill();
+      tc.lineWidth = 2;
+      tc.strokeStyle = '#e6cb7a';
+      tc.stroke();
+
+      tc.fillStyle = '#f4e2a8';
+      tc.font = `bold ${Math.max(8, Math.round(r * 0.055))}px JetBrains Mono, monospace`;
+      tc.textAlign = 'center'; tc.textBaseline = 'middle';
+      tc.fillText(String(idx + 1), px, py);
+    });
+  }
+
+  // --- PÄÄSILMUKKA JA PIIRTO ---
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTimestamp) / 1000 || 0.016);
+    lastTimestamp = ts;
+    swayTime += dt;
+
+    if (isShootingState() && gameMode === 'comp' && timerSec > 0) {
+      timerSec = Math.max(0, timerSec - dt);
+      const m = Math.floor(timerSec / 60);
+      const s = Math.floor(timerSec % 60);
+      document.getElementById('hudTimer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      if (timerSec === 0) finishCurrentStage();
+    } else if (gameMode === 'free') {
+      document.getElementById('hudTimer').textContent = '∞';
+    }
+
+    if (commandBannerTimer > 0) {
+      commandBannerTimer -= dt;
+      if (commandBannerTimer <= 0) document.getElementById('hudCommandBanner').classList.add('hidden');
+    }
+
+    recoilKick.x *= Math.pow(0.015, dt);
+    recoilKick.y *= Math.pow(0.015, dt);
+    muzzleFlash = Math.max(0, muzzleFlash - dt * 9);
+    reloadCooldown = Math.max(0, reloadCooldown - dt);
+
+    let swayAmp = 0;
+    if (gameState === STATES.SIGHTING || gameState === STATES.PRONE) swayAmp = 0.012;
+    else if (gameState === STATES.KNEEL) swayAmp = 0.036;
+    else if (gameState === STATES.STAND) swayAmp = 0.072;
+    if (difficulty === 'expert') {
+      swayAmp *= 2.2;
+    }
+
+    const swayX = Math.sin(swayTime * 1.35) * swayAmp + Math.sin(swayTime * 2.9) * swayAmp * 0.35;
+    const swayY = Math.cos(swayTime * 1.05) * swayAmp * 1.15 + Math.cos(swayTime * 2.4) * swayAmp * 0.3;
+
+    currentSightPos.x = aimMouse.x * 1.65 + swayX + recoilKick.x;
+    currentSightPos.y = aimMouse.y * 0.72 + swayY + recoilKick.y;
+
+    renderScene();
+    requestAnimationFrame(loop);
+  }
+
+  function renderScene() {
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (isShootingState()) {
+      renderAimingView(w, h);
+    } else {
+      renderRangeOverview(w, h);
+    }
+  }
+
+  function renderRangeOverview(w, h) {
+    if (assets.range.loaded) {
+      drawCoverImage(ctx, assets.range.img, 0, 0, w, h);
+    } else {
+      drawFallbackRange(w, h, false);
+    }
+
+    if (gameState === STATES.INTRO || gameState === STATES.START) {
+      ctx.save();
+      if (assets.rifle.loaded) {
+        const rw = Math.min(w * 0.5, 420);
+        const rh = rw * (assets.rifle.img.height / assets.rifle.img.width || 0.35);
+        ctx.translate(w * 0.5, h * 0.86);
+        ctx.rotate(-Math.PI / 2);
+        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+        ctx.shadowBlur = 20;
+        ctx.drawImage(assets.rifle.img, -rw / 2, -rh / 2, rw, rh);
+      } else {
+        drawFallbackRifleOnMat(w, h);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawFallbackRange(w, h, zoomed) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.52);
+    sky.addColorStop(0, '#3e7bb8');
+    sky.addColorStop(1, '#a9cfe8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.55);
+
+    ctx.fillStyle = '#2d4b29';
+    ctx.fillRect(0, h * 0.36, w, h * 0.12);
+    ctx.fillStyle = '#3c6134';
+    for (let x = 0; x < w; x += 28) {
+      ctx.beginPath();
+      ctx.arc(x, h * 0.37, 22 + (x % 13), Math.PI, 0);
+      ctx.fill();
+    }
+
+    const sand = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.56);
+    sand.addColorStop(0, '#c8b28a');
+    sand.addColorStop(1, '#9e8965');
+    ctx.fillStyle = sand;
+    ctx.fillRect(0, h * 0.43, w, h * 0.15);
+
+    const grass = ctx.createLinearGradient(0, h * 0.56, 0, h);
+    grass.addColorStop(0, '#5a6e3e');
+    grass.addColorStop(1, '#2f3d1f');
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, h * 0.56, w, h * 0.44);
+
+    if (!zoomed) {
+      const spacing = (Math.min(w * 0.082, 95) / 3) * 2;
+      const tr = Math.max(8, spacing * 0.34);
+      const startX = w / 2 - spacing * 4;
+      for (let i = 1; i <= 10; i++) {
+        const tx = startX + (i - 1) * spacing;
+        const ty = h * 0.49 - tr * 7;
+        drawTarget03Graphic(ctx, tx, ty, tr, true);
+        ctx.fillStyle = i === myTargetNum ? '#f4e2a8' : '#ffffff';
+        ctx.font = `bold ${Math.max(8, Math.round(tr * 0.65))}px JetBrains Mono, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i), tx, ty - tr - 6);
+      }
+    }
+  }
+
+  function drawFallbackRifleOnMat(w, h) {
+    ctx.fillStyle = '#2f3a2a';
+    ctx.strokeStyle = '#56644c';
+    ctx.lineWidth = 3;
+    ctx.fillRect(w * 0.32, h * 0.72, w * 0.36, h * 0.25);
+    ctx.strokeRect(w * 0.32, h * 0.72, w * 0.36, h * 0.25);
+
+    const cx = w * 0.5;
+    ctx.fillStyle = '#5c3b1e';
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, h * 0.96);
+    ctx.lineTo(cx + 18, h * 0.96);
+    ctx.lineTo(cx + 8, h * 0.72);
+    ctx.lineTo(cx - 8, h * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2b2d2b';
+    ctx.fillRect(cx - 4, h * 0.60, 8, h * 0.22);
+    ctx.fillStyle = '#555';
+    ctx.fillRect(cx + 4, h * 0.75, 14, 4);
+  }
+
+  function renderAimingView(w, h) {
+    const geo = getAimGeometry(w, h);
+    const { minDim, targetR, targetBaseX, targetTy, aimPointX, aimPointY } = geo;
+
+    const camOffsetX = -currentSightPos.x * minDim * 0.42;
+    const camOffsetY = -currentSightPos.y * minDim * 0.42;
+
+    ctx.save();
+    ctx.translate(camOffsetX, camOffsetY);
+    if (assets.range.loaded) {
+      drawCoverImage(ctx, assets.range.img, -w * 0.25, -h * 0.25, w * 1.5, h * 1.5);
+    } else {
+      drawFallbackRange(w, h, true);
+    }
+
+    const spacing = targetR * 4.2;
+    for (let i = 1; i <= 10; i++) {
+      const idxOffset = i - 5;
+      const tx = targetBaseX + idxOffset * spacing;
+      drawTarget03Graphic(ctx, tx, targetTy, targetR, true);
+
+      ctx.fillStyle = i === myTargetNum ? '#f4e2a8' : 'rgba(255,255,255,0.85)';
+      ctx.font = `bold ${Math.max(10, Math.round(targetR * 0.52))}px JetBrains Mono, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i), tx, targetTy - targetR - 8);
+    }
+    ctx.restore();
+
+    if (muzzleFlash > 0.05) {
+      const grad = ctx.createRadialGradient(aimPointX, aimPointY, 4, aimPointX, aimPointY, minDim * 0.35 * muzzleFlash);
+      grad.addColorStop(0, `rgba(255, 240, 170, ${muzzleFlash * 0.85})`);
+      grad.addColorStop(0.5, `rgba(255, 140, 40, ${muzzleFlash * 0.35})`);
+      grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (reloadCooldown <= 0) drawRearSightAndPost(w, h, geo);
+  }
+
+  function drawRearSightAndPost(w, h, geo) {
+    const { minDim, postW, aimPointX, aimPointY } = geo;
+
+    if (assets.rearSight.loaded) {
+      const img = assets.rearSight.img;
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+
+      const sy = ih * 0.35;
+      const sh = ih * 0.30;
+      const sx = 0;
+      const sw = iw;
+
+      const drawW = Math.min(w * 0.96, h * 1.45);
+      const drawH = drawW * (sh / sw);
+      const drawX = aimPointX - drawW * 0.482;
+const drawY = aimPointY - drawH * 0.11;
+ctx.save();
+ctx.globalCompositeOperation = 'multiply';
+ctx.drawImage(img, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
+ctx.restore();
+} else {
+const notchW = minDim * 0.11;
+const sightTop = aimPointY + minDim * 0.01;
+const metalGrad = ctx.createLinearGradient(0, sightTop, 0, h);
+metalGrad.addColorStop(0, '#3a3c39');
+metalGrad.addColorStop(0.2, '#1f211e');
+metalGrad.addColorStop(1, '#0e0f0d');
+ctx.fillStyle = metalGrad;
+ctx.beginPath();
+ctx.moveTo(w * 0.02, h + 10);
+ctx.lineTo(w * 0.04, sightTop + 24);
+ctx.lineTo(aimPointX - notchW * 2.2, sightTop);
+ctx.lineTo(aimPointX - notchW / 2, sightTop);
+ctx.lineTo(aimPointX - notchW / 2, sightTop + minDim * 0.09);
+ctx.lineTo(aimPointX + notchW / 2, sightTop + minDim * 0.09);
+ctx.lineTo(aimPointX + notchW / 2, sightTop);
+ctx.lineTo(aimPointX + notchW * 2.2, sightTop);
+ctx.lineTo(w * 0.96, sightTop + 24);
+ctx.lineTo(w * 0.98, h + 10);
+ctx.closePath();
+ctx.fill();
+ctx.strokeStyle = 'rgba(200,200,190,0.3)';
+ctx.lineWidth = 2;
+ctx.stroke();
+}
+// M28-30 Etujyvä hahlon keskellä (kärki tarkalleen osumapisteessä aimPointX, aimPointY)
+const postH = minDim * 0.14;
+ctx.fillStyle = '#0c0c0b';
+ctx.beginPath();
+ctx.moveTo(aimPointX - postW / 2, aimPointY + postH);
+ctx.lineTo(aimPointX - postW * 0.32, aimPointY + postW * 0.25);
+ctx.quadraticCurveTo(aimPointX, aimPointY - postW * 0.12, aimPointX + postW * 0.32, aimPointY + postW * 0.25);
+ctx.lineTo(aimPointX + postW / 2, aimPointY + postH);
+ctx.closePath();
+ctx.fill();
+// Hieno valkoisen kärjen heijastus jyvän keskiosassa
+ctx.beginPath();
+ctx.arc(aimPointX, aimPointY + 2, 1.5, 0, Math.PI * 2);
+ctx.fillStyle = '#0c0c0b';
+ctx.fill();
+}
+function drawCoverImage(c, img, x, y, w, h) {
+const ir = img.width / img.height;
+const r = w / h;
+let dw, dh, dx, dy;
+if (ir > r) {
+dh = h; dw = h * ir; dx = x + (w - dw) / 2; dy = y;
+} else {
+dw = w; dh = w / ir; dx = x; dy = y + (h - dh) / 2;
+}
+c.drawImage(img, dx, dy, dw, dh);
+}
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
